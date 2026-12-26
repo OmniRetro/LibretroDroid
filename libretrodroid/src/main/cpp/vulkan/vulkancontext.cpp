@@ -20,6 +20,7 @@
 #include <algorithm>
 #include <cstring>
 #include <stdexcept>
+#include <string>
 #include <unistd.h>
 
 #include "../log.h"
@@ -35,7 +36,8 @@ static const std::vector<const char*> DEVICE_EXTENSIONS = {
 
 static constexpr int32_t SURFACE_SIZE = 16;
 static constexpr int32_t SURFACE_IMAGES = 2;
-static constexpr uint64_t NO_TIMEOUT = UINT64_MAX;
+/** Far more than a frame takes: past it, the GPU no longer answers. */
+static constexpr uint64_t WAIT_TIMEOUT_NS = 5000000000;
 
 static void check(VkResult result, const char* action) {
     if (result != VK_SUCCESS) {
@@ -68,7 +70,7 @@ VulkanContext::~VulkanContext() {
         vk.vkDestroyDevice(device, nullptr);
     }
     if (surface) vk.vkDestroySurfaceKHR(instance, surface, nullptr);
-    if (surfaceOwner) android.deleteImageReader(surfaceOwner);
+    if (surfaceImageReader) android.deleteImageReader(surfaceImageReader);
     if (instance && vk.vkDestroyInstance) vk.vkDestroyInstance(instance, nullptr);
 }
 
@@ -101,13 +103,13 @@ bool VulkanContext::createInstance() {
 bool VulkanContext::createSurface() {
     auto usage = AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE | AHARDWAREBUFFER_USAGE_GPU_COLOR_OUTPUT;
     auto format = AHARDWAREBUFFER_FORMAT_R8G8B8A8_UNORM;
-    if (android.newImageReader(SURFACE_SIZE, SURFACE_SIZE, format, usage, SURFACE_IMAGES, &surfaceOwner) != 0) {
+    if (android.newImageReader(SURFACE_SIZE, SURFACE_SIZE, format, usage, SURFACE_IMAGES, &surfaceImageReader) != 0) {
         LOGE("Vulkan: cannot create the window of the surface");
-        surfaceOwner = nullptr;
+        surfaceImageReader = nullptr;
         return false;
     }
     VkAndroidSurfaceCreateInfoKHR info { VK_STRUCTURE_TYPE_ANDROID_SURFACE_CREATE_INFO_KHR };
-    if (android.getWindow(surfaceOwner, &info.window) != 0) {
+    if (android.getWindow(surfaceImageReader, &info.window) != 0) {
         return false;
     }
     return vk.vkCreateAndroidSurfaceKHR(instance, &info, nullptr, &surface) == VK_SUCCESS;
@@ -128,28 +130,28 @@ bool VulkanContext::pickGpu() {
         std::vector<VkExtensionProperties> extensions(extensionCount);
         vk.vkEnumerateDeviceExtensionProperties(candidate, nullptr, &extensionCount, extensions.data());
 
-        gpuExtensions.clear();
-        for (const auto& extension : extensions) {
-            gpuExtensions.emplace_back(extension.extensionName);
-        }
-        auto isMissing = [&](const char* name) { return !hasExtension(name); };
+        auto isMissing = [&](const char* name) {
+            return std::none_of(extensions.begin(), extensions.end(), [&](const auto& extension) {
+                return strcmp(extension.extensionName, name) == 0;
+            });
+        };
         auto missing = std::find_if(DEVICE_EXTENSIONS.begin(), DEVICE_EXTENSIONS.end(), isMissing);
         if (properties.apiVersion < VK_API_VERSION_1_1 || missing != DEVICE_EXTENSIONS.end()) {
-            auto reason = missing != DEVICE_EXTENSIONS.end() ? *missing : "Vulkan 1.1";
+            const char* reason = "Vulkan 1.1";
+            if (missing != DEVICE_EXTENSIONS.end()) {
+                reason = *missing;
+            }
             LOGI("Vulkan: %s has not %s", properties.deviceName, reason);
             continue;
         }
         LOGI("Vulkan: using %s", properties.deviceName);
         gpu = candidate;
-        gpuWaitsForCopy = egl.canWaitForFence && hasExtension(VK_KHR_EXTERNAL_SEMAPHORE_FD_EXTENSION_NAME);
+        gpuWaitsForCopy = egl.canWaitForFence && !isMissing(VK_KHR_EXTERNAL_SEMAPHORE_FD_EXTENSION_NAME);
         return true;
     }
     return false;
 }
 
-bool VulkanContext::hasExtension(const char* name) const {
-    return std::find(gpuExtensions.begin(), gpuExtensions.end(), name) != gpuExtensions.end();
-}
 
 VkDevice VulkanContext::createDeviceForCore(VkPhysicalDevice gpu, void* opaque, const VkDeviceCreateInfo* info) {
     auto* self = static_cast<VulkanContext*>(opaque);
@@ -205,7 +207,7 @@ bool VulkanContext::createDevice(const retro_hw_render_context_negotiation_inter
         return false;
     }
     gpuWaitsForCopy = gpuWaitsForCopy && vk.vkGetSemaphoreFdKHR != nullptr;
-    LOGI("Vulkan: the %s waits for each copy", gpuWaitsForCopy ? "GPU" : "thread");
+    LOGI("Vulkan: the GPU waits for each copy by itself: %d", gpuWaitsForCopy);
     if (!createSlots()) {
         return false;
     }
@@ -375,11 +377,18 @@ void VulkanContext::resizeSlots(unsigned width, unsigned height) {
     }
 }
 
-void VulkanContext::waitForGl(Slot& slot) {
+void VulkanContext::waitForCopy(Slot& slot) {
+    check(vk.vkWaitForFences(device, 1, &slot.copied, VK_TRUE, WAIT_TIMEOUT_NS), "wait for a copy");
+}
+
+void VulkanContext::waitForGlToFinishReading(Slot& slot) {
     if (!slot.released) return;
-    glClientWaitSync(slot.released, GL_SYNC_FLUSH_COMMANDS_BIT, GL_TIMEOUT_IGNORED);
+    GLenum result = glClientWaitSync(slot.released, GL_SYNC_FLUSH_COMMANDS_BIT, WAIT_TIMEOUT_NS);
     glDeleteSync(slot.released);
     slot.released = nullptr;
+    if (result == GL_TIMEOUT_EXPIRED || result == GL_WAIT_FAILED) {
+        throw std::runtime_error("Vulkan: OpenGL ES did not release a shared image");
+    }
 }
 
 static VkImageMemoryBarrier barrierOf(VkImage image, VkImageLayout from, VkImageLayout to) {
@@ -460,7 +469,7 @@ void VulkanContext::copyToSlot(Slot& slot) {
 /** Makes the GPU wait for the copy before it draws the texture, or this thread when the device cannot. */
 void VulkanContext::waitForCopyInGl(Slot& slot) {
     if (!gpuWaitsForCopy) {
-        check(vk.vkWaitForFences(device, 1, &slot.copied, VK_TRUE, NO_TIMEOUT), "wait for a copy");
+        waitForCopy(slot);
         return;
     }
 
@@ -477,7 +486,7 @@ void VulkanContext::waitForCopyInGl(Slot& slot) {
     EGLSyncKHR sync = egl.createSync(display, EGL_SYNC_NATIVE_FENCE_ANDROID, attributes);
     if (sync == EGL_NO_SYNC_KHR) {
         close(fd);
-        check(vk.vkWaitForFences(device, 1, &slot.copied, VK_TRUE, NO_TIMEOUT), "wait for a copy");
+        waitForCopy(slot);
         return;
     }
     egl.waitSync(display, sync, 0);
@@ -485,20 +494,35 @@ void VulkanContext::waitForCopyInGl(Slot& slot) {
 }
 
 void VulkanContext::presentFrame(unsigned width, unsigned height) {
-    if (!coreImage) return;
+    if (!coreImage || failed) return;
 
-    resizeSlots(width, height);
     auto& slot = slots[currentSlot];
-    waitForGl(slot);
-    check(vk.vkWaitForFences(device, 1, &slot.copied, VK_TRUE, NO_TIMEOUT), "wait for a copy");
-    copyToSlot(slot);
-    waitForCopyInGl(slot);
+    try {
+        waitForCopy(slot);
+        resizeSlots(width, height);
+        waitForGlToFinishReading(slot);
+        copyToSlot(slot);
+        waitForCopyInGl(slot);
+    } catch (const std::exception& exception) {
+        fail(exception.what());
+        return;
+    }
 
     if (shownSlot >= 0) {
         slots[shownSlot].released = glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
     }
     shownSlot = static_cast<int>(currentSlot);
     currentSlot = (currentSlot + 1) % SLOT_COUNT;
+}
+
+void VulkanContext::fail(const char* reason) {
+    LOGE("Vulkan stopped working: %s", reason);
+    failed = true;
+    shownSlot = -1;
+}
+
+bool VulkanContext::hasFailed() const {
+    return failed;
 }
 
 GLuint VulkanContext::getTexture() const {
@@ -520,8 +544,12 @@ uint32_t VulkanContext::getSyncIndexMask(void*) {
 
 void VulkanContext::waitSyncIndex(void* handle) {
     auto* self = static_cast<VulkanContext*>(handle);
-    auto& slot = self->slots[self->currentSlot];
-    self->vk.vkWaitForFences(self->device, 1, &slot.copied, VK_TRUE, NO_TIMEOUT);
+    if (self->failed) return;
+    try {
+        self->waitForCopy(self->slots[self->currentSlot]);
+    } catch (const std::exception& exception) {
+        self->fail(exception.what());
+    }
 }
 
 void VulkanContext::setCommandBuffers(void*, uint32_t, const VkCommandBuffer*) {

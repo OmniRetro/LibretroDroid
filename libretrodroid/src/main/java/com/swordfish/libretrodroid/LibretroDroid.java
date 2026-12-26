@@ -79,6 +79,7 @@ public class LibretroDroid {
     public static final int ERROR_GL_NOT_COMPATIBLE = 2;
     public static final int ERROR_SERIALIZATION = 3;
     public static final int ERROR_CHEAT = 4;
+    public static final int ERROR_VULKAN = 5;
     public static final int ERROR_GENERIC = -1;
 
     public static native void create(

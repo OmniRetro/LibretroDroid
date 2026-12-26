@@ -44,6 +44,13 @@ FramebufferRenderer::FramebufferRenderer(
 void FramebufferRenderer::onNewFrame(const void *data, unsigned width, unsigned height, size_t pitch) {
     Renderer::onNewFrame(data, width, height, pitch);
 
+    // The core drew only a part of the framebuffer: Dolphin announces a new size at once and draws at the old one until
+    // the game starts again.
+    if (width < this->width || height < this->height) {
+        LOGI("Frame of %u x %u in a framebuffer of %u x %u", width, height, this->width, this->height);
+        updateRenderedResolution(width, height);
+    }
+
     if (isDirty) {
         initializeBuffers();
         isDirty = false;

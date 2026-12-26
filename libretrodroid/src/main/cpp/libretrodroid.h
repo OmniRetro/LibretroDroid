@@ -59,6 +59,7 @@ public:
     void operator=(LibretroDroid const&) = delete;
 
 private:
+    void throwIfVulkanFailed() const;
     LibretroDroid() {}
 
 public:

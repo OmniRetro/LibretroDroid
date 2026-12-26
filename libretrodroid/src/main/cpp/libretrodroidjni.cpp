@@ -42,13 +42,13 @@
 #include "renderers/es2/imagerendereres2.h"
 #include "renderers/es3/imagerendereres3.h"
 #include "utils/jnistring.h"
+#include "utils/libretrodroidexception.h"
 
 namespace libretrodroid {
 
 extern "C" {
 #include "utils/utils.h"
 #include "../../libretro-common/include/libretro.h"
-#include "utils/libretrodroidexception.h"
 }
 
 extern "C" {
@@ -348,6 +348,9 @@ JNIEXPORT void JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_onContextC
 ) {
     try {
         LibretroDroid::getInstance().onContextCreated();
+    } catch (const LibretroDroidError& exception) {
+        LOGE("Error creating context: %s", exception.what());
+        JavaUtils::throwRetroException(env, exception.getErrorCode());
     } catch (const std::exception& exception) {
         LOGE("Error creating context: %s", exception.what());
         JavaUtils::throwRetroException(env, ERROR_GENERIC);
@@ -452,7 +455,7 @@ JNIEXPORT void JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_create(
             deviceLanguage.stdString()
         );
 
-    } catch (libretrodroid::LibretroDroidError& exception) {
+    } catch (const LibretroDroidError& exception) {
         LOGE("Error in create: %s", exception.what());
         JavaUtils::throwRetroException(env, exception.getErrorCode());
     } catch (std::exception &exception) {
@@ -605,6 +608,10 @@ JNIEXPORT jboolean JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_step(
             env->DeleteLocalRef(cls);
         }
         return frameSubmitted ? JNI_TRUE : JNI_FALSE;
+    } catch (const LibretroDroidError& exception) {
+        LOGE("Error rendering frame: %s", exception.what());
+        JavaUtils::throwRetroException(env, exception.getErrorCode());
+        return JNI_FALSE;
     } catch (const std::exception& exception) {
         LOGE("Error rendering frame: %s", exception.what());
         JavaUtils::throwRetroException(env, ERROR_GENERIC);

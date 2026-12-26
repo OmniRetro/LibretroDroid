@@ -46,9 +46,7 @@ namespace libretrodroid {
     X(vkEnumeratePhysicalDevices) \
     X(vkGetPhysicalDeviceProperties) \
     X(vkGetPhysicalDeviceMemoryProperties) \
-    X(vkGetPhysicalDeviceQueueFamilyProperties) \
     X(vkEnumerateDeviceExtensionProperties) \
-    X(vkGetPhysicalDeviceSurfaceSupportKHR) \
     X(vkCreateAndroidSurfaceKHR) \
     X(vkDestroySurfaceKHR) \
     X(vkCreateDevice) \

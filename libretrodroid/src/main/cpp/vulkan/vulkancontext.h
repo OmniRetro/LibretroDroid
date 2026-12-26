@@ -24,7 +24,6 @@
 #include <array>
 #include <memory>
 #include <mutex>
-#include <string>
 #include <vector>
 
 #include <EGL/egl.h>
@@ -34,9 +33,6 @@
 #include "../../libretro-common/include/libretro.h"
 #include "../../libretro-common/include/libretro_vulkan.h"
 #include "vulkanfunctions.h"
-
-struct AHardwareBuffer;
-struct AImageReader;
 
 namespace libretrodroid {
 
@@ -60,6 +56,9 @@ public:
 
     /** Copies the image the core gave to a GL texture of the same size, which [getTexture] returns from then on. */
     void presentFrame(unsigned width, unsigned height);
+
+    /** Whether Vulkan stopped working: nothing is presented any more. Never thrown, as the core is what calls. */
+    bool hasFailed() const;
 
     /** The last frame, 0 before the first one. */
     GLuint getTexture() const;
@@ -86,14 +85,15 @@ private:
     bool createInstance();
     bool createSurface();
     bool pickGpu();
-    bool hasExtension(const char* name) const;
     bool createSlots();
     void resizeSlots(unsigned width, unsigned height);
     void createBuffer(Slot& slot);
     void destroyBuffer(Slot& slot);
     void copyToSlot(Slot& slot);
     void waitForCopyInGl(Slot& slot);
-    void waitForGl(Slot& slot);
+    void waitForCopy(Slot& slot);
+    void waitForGlToFinishReading(Slot& slot);
+    void fail(const char* reason);
     uint32_t memoryTypeOf(uint32_t allowedTypes) const;
 
     static VkDevice createDeviceForCore(VkPhysicalDevice gpu, void* opaque, const VkDeviceCreateInfo* info);
@@ -112,14 +112,11 @@ private:
 
     VkInstance instance = VK_NULL_HANDLE;
     VkPhysicalDevice gpu = VK_NULL_HANDLE;
-    AImageReader* surfaceOwner = nullptr;
+    AImageReader* surfaceImageReader = nullptr;
     VkSurfaceKHR surface = VK_NULL_HANDLE;
     VkDevice device = VK_NULL_HANDLE;
     VkQueue queue = VK_NULL_HANDLE;
     uint32_t queueFamily = 0;
-    /** What the device can do, among what this class uses. */
-    std::vector<std::string> gpuExtensions;
-    /** The GPU waits for a copy before drawing it; without this the thread waits. */
     bool gpuWaitsForCopy = false;
     std::mutex queueLock;
     VkCommandPool commandPool = VK_NULL_HANDLE;
@@ -132,6 +129,7 @@ private:
     int shownSlot = -1;
     unsigned bufferWidth = 0;
     unsigned bufferHeight = 0;
+    bool failed = false;
 };
 
 } //namespace libretrodroid

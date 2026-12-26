@@ -25,7 +25,7 @@ namespace libretrodroid {
 class LibretroDroidError : public std::runtime_error {
 public:
     LibretroDroidError(const std::string& msg, int errorCode);
-    int getErrorCode() { return errorCode; }
+    int getErrorCode() const { return errorCode; }
 
 private:
     int errorCode;

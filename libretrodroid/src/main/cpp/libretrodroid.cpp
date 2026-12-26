@@ -207,7 +207,7 @@ void LibretroDroid::onContextCreated() {
     if (vulkan) {
         auto* negotiation = Environment::getInstance().getVulkanNegotiation();
         if (!negotiation || !vulkan->createDevice(*negotiation)) {
-            throw LibretroDroidError("The core cannot render with Vulkan", ERROR_GL_NOT_COMPATIBLE);
+            throw LibretroDroidError("The core cannot render with Vulkan", ERROR_VULKAN);
         }
     }
 
@@ -245,6 +245,7 @@ void LibretroDroid::onContextCreated() {
     if (Environment::getInstance().getHwContextReset() != nullptr) {
         Environment::getInstance().getHwContextReset()();
     }
+    throwIfVulkanFailed();
     initializationStage = InitializationStage::GraphicsInitialized;
     if (sharedContext) sharedContext->bindFrontend();
 }
@@ -326,16 +327,17 @@ void LibretroDroid::create(
 void LibretroDroid::initializeCore(const std::string& soFilePath, const std::vector<Variable>& variables) {
     core = std::make_unique<Core>(soFilePath);
 
+    // Before the core declares its options: Dolphin reads their values then, and sizes its picture from them.
+    std::for_each(variables.begin(), variables.end(), [&](const Variable& v) {
+        updateVariable(v);
+    });
+
     core->retro_set_video_refresh(&callback_hw_video_refresh);
     core->retro_set_environment(&Environment::callback_environment);
     core->retro_set_audio_sample(&callback_audio_sample);
     core->retro_set_audio_sample_batch(&callback_set_audio_sample_batch);
     core->retro_set_input_poll(&callback_retro_set_input_poll);
     core->retro_set_input_state(&callback_set_input_state);
-
-    std::for_each(variables.begin(), variables.end(), [&](const Variable& v) {
-        updateVariable(v);
-    });
 
     core->retro_init();
 
@@ -531,6 +533,7 @@ bool LibretroDroid::step() {
     for (size_t i = 0; i < frames * frameSpeed; i++) {
         core->retro_run();
     }
+    throwIfVulkanFailed();
     if (sharedContext) sharedContext->bindFrontend();
 
     if (rumble && rumbleEnabled) {
@@ -576,6 +579,13 @@ void LibretroDroid::refreshAspectRatio() {
 
 void LibretroDroid::setRumbleEnabled(bool enabled) {
     rumbleEnabled = enabled;
+}
+
+void LibretroDroid::throwIfVulkanFailed() const {
+    auto* vulkan = Environment::getInstance().getVulkan();
+    if (vulkan && vulkan->hasFailed()) {
+        throw LibretroDroidError("Vulkan stopped working", ERROR_VULKAN);
+    }
 }
 
 bool LibretroDroid::isVulkanActive() const {
