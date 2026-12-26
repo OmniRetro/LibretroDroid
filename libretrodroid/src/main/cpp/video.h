@@ -31,6 +31,7 @@
 namespace libretrodroid {
 
 class SharedContext;
+class VulkanContext;
 
 class Video {
 public:
@@ -44,6 +45,7 @@ public:
         int openglESVersion;
         int pixelFormat;
         SharedContext* sharedContext = nullptr;
+        VulkanContext* vulkan = nullptr;
     };
 
     struct ShaderChainEntry {

@@ -223,6 +223,10 @@ object LibretroDroidSession {
         execute { variables.forEach { LibretroDroid.updateVariable(it) } }
     }
 
+    suspend fun isVulkanActive(): Boolean {
+        return execute { LibretroDroid.isVulkanActive() }
+    }
+
     suspend fun getAvailableDisks(): Int {
         return execute { LibretroDroid.availableDisks() }
     }
@@ -297,6 +301,7 @@ object LibretroDroidSession {
             config.preferLowLatencyAudio,
             config.game is SessionConfig.GameSource.VirtualFiles,
             config.enableMicrophone,
+            config.allowVulkan,
             false,
             config.immersiveMode,
             config.language,

@@ -53,6 +53,13 @@ extern "C" {
 
 extern "C" {
 
+JNIEXPORT jboolean JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_isVulkanActive(
+    JNIEnv* env,
+    jclass obj
+) {
+    return LibretroDroid::getInstance().isVulkanActive();
+}
+
 JNIEXPORT jint JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_availableDisks(
     JNIEnv* env,
     jclass obj
@@ -390,6 +397,7 @@ JNIEXPORT void JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_create(
     jboolean preferLowLatencyAudio,
     jboolean enableVirtualFileSystem,
     jboolean enableMicrophone,
+    jboolean allowVulkan,
     jboolean skipDuplicateFrames,
     jobject immersiveMode,
     jstring language
@@ -439,6 +447,7 @@ JNIEXPORT void JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_create(
             preferLowLatencyAudio,
             enableVirtualFileSystem,
             enableMicrophone,
+            allowVulkan,
             parsedConfig,
             deviceLanguage.stdString()
         );

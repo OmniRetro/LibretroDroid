@@ -30,6 +30,7 @@
 #include <set>
 #include <cstdarg>
 
+#include "vulkan/vulkancontext.h"
 #include "../../libretro-common/include/libretro.h"
 #include "log.h"
 #include "rumblestate.h"
@@ -94,6 +95,12 @@ public:
     int getPixelFormat() const;
     bool isUseHwAcceleration() const;
     bool isUseSharedContext() const;
+
+    /** Whether a core may render with Vulkan when it asks to; it renders with OpenGL ES otherwise. */
+    void setVulkanAllowed(bool value);
+    /** Null while the core does not render with Vulkan. */
+    libretrodroid::VulkanContext* getVulkan() const;
+    const retro_hw_render_context_negotiation_interface_vulkan* getVulkanNegotiation() const;
     bool isUseDepth() const;
     bool isUseStencil() const;
     bool isBottomLeftOrigin() const;
@@ -141,6 +148,9 @@ private:
     int pixelFormat = RETRO_PIXEL_FORMAT_RGB565;
     bool useHWAcceleration = false;
     bool useSharedContext = false;
+    bool vulkanAllowed = false;
+    std::unique_ptr<libretrodroid::VulkanContext> vulkan;
+    const retro_hw_render_context_negotiation_interface_vulkan* vulkanNegotiation = nullptr;
     bool useDepth = false;
     bool useStencil = false;
     bool bottomLeftOrigin = false;

@@ -56,6 +56,9 @@ void Environment::deinitialize() {
     pixelFormat = RETRO_PIXEL_FORMAT_RGB565;
     useHWAcceleration = false;
     useSharedContext = false;
+    vulkanAllowed = false;
+    vulkan = nullptr;
+    vulkanNegotiation = nullptr;
     useDepth = false;
     useStencil = false;
     bottomLeftOrigin = false;
@@ -177,10 +180,22 @@ std::vector<std::string> Environment::getLoadErrors() const {
 }
 
 bool Environment::environment_handle_set_hw_render(struct retro_hw_render_callback* hw_render_callback) {
+    bool wantsVulkan = hw_render_callback->context_type == RETRO_HW_CONTEXT_VULKAN;
+    vulkan = nullptr;
+    if (wantsVulkan) {
+        if (vulkanAllowed) {
+            vulkan = libretrodroid::VulkanContext::create();
+        }
+        if (!vulkan) {
+            return false;
+        }
+    }
+
     useHWAcceleration = true;
     useDepth = hw_render_callback->depth;
     useStencil = hw_render_callback->stencil;
-    bottomLeftOrigin = hw_render_callback->bottom_left_origin;
+    // A Vulkan image starts at its top.
+    bottomLeftOrigin = hw_render_callback->bottom_left_origin && !wantsVulkan;
 
     hw_context_destroy = hw_render_callback->context_destroy;
     hw_context_reset = hw_render_callback->context_reset;
@@ -297,8 +312,37 @@ bool Environment::handle_callback_environment(unsigned cmd, void *data) {
 
         case RETRO_ENVIRONMENT_GET_PREFERRED_HW_RENDER: {
             LOGD("Called RETRO_ENVIRONMENT_GET_PREFERRED_HW_RENDER");
-            *((unsigned*) data) = retro_hw_context_type::RETRO_HW_CONTEXT_OPENGLES3;
+            if (vulkanAllowed) {
+                *((unsigned*) data) = retro_hw_context_type::RETRO_HW_CONTEXT_VULKAN;
+            } else {
+                *((unsigned*) data) = retro_hw_context_type::RETRO_HW_CONTEXT_OPENGLES3;
+            }
             return true;
+        }
+
+        case RETRO_ENVIRONMENT_SET_HW_RENDER_CONTEXT_NEGOTIATION_INTERFACE: {
+            auto* negotiation = static_cast<const struct retro_hw_render_context_negotiation_interface*>(data);
+            if (!vulkan || negotiation->interface_type != RETRO_HW_RENDER_CONTEXT_NEGOTIATION_INTERFACE_VULKAN) {
+                return false;
+            }
+            vulkanNegotiation =
+                reinterpret_cast<const retro_hw_render_context_negotiation_interface_vulkan*>(negotiation);
+            return true;
+        }
+
+        case RETRO_ENVIRONMENT_GET_HW_RENDER_CONTEXT_NEGOTIATION_INTERFACE_SUPPORT: {
+            auto* support = static_cast<struct retro_hw_render_context_negotiation_interface*>(data);
+            if (!vulkan || support->interface_type != RETRO_HW_RENDER_CONTEXT_NEGOTIATION_INTERFACE_VULKAN) {
+                return false;
+            }
+            support->interface_version = RETRO_HW_RENDER_CONTEXT_NEGOTIATION_INTERFACE_VULKAN_VERSION;
+            return true;
+        }
+
+        case RETRO_ENVIRONMENT_GET_HW_RENDER_INTERFACE: {
+            const retro_hw_render_interface* renderInterface = vulkan ? vulkan->getInterface() : nullptr;
+            *static_cast<const retro_hw_render_interface**>(data) = renderInterface;
+            return renderInterface != nullptr;
         }
 
         case RETRO_ENVIRONMENT_SET_HW_RENDER:
@@ -306,7 +350,7 @@ bool Environment::handle_callback_environment(unsigned cmd, void *data) {
             return environment_handle_set_hw_render(static_cast<struct retro_hw_render_callback*>(data));
 
         case RETRO_ENVIRONMENT_SET_HW_SHARED_CONTEXT:
-            useSharedContext = useHWAcceleration;
+            useSharedContext = useHWAcceleration && !vulkan;
             return useSharedContext;
 
         case RETRO_ENVIRONMENT_GET_RUMBLE_INTERFACE:
@@ -536,6 +580,18 @@ std::array<libretrodroid::RumbleState, 4>& Environment::getLastRumbleStates() {
 
 void Environment::setEnableVirtualFileSystem(bool value) {
     this->useVirtualFileSystem = value;
+}
+
+void Environment::setVulkanAllowed(bool value) {
+    vulkanAllowed = value;
+}
+
+libretrodroid::VulkanContext* Environment::getVulkan() const {
+    return vulkan.get();
+}
+
+const retro_hw_render_context_negotiation_interface_vulkan* Environment::getVulkanNegotiation() const {
+    return vulkanNegotiation;
 }
 
 void Environment::setEnableMicrophone(bool value) {

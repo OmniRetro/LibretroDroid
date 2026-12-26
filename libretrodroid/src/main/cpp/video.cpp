@@ -29,6 +29,7 @@
 #include "renderers/es3/framebufferrenderer.h"
 #include "renderers/es3/imagerendereres3.h"
 #include "renderers/es2/imagerendereres2.h"
+#include "vulkan/vulkanrenderer.h"
 
 namespace libretrodroid {
 
@@ -298,7 +299,9 @@ void Video::updateShaderType(ShaderManager::Config shaderConfig) {
 void Video::initializeRenderer(RenderingOptions renderingOptions) {
     auto shaders = ShaderManager::getShader(requestedShaderConfig);
 
-    if (renderingOptions.hardwareAccelerated) {
+    if (renderingOptions.vulkan) {
+        renderer = new VulkanRenderer(*renderingOptions.vulkan, std::move(shaders));
+    } else if (renderingOptions.hardwareAccelerated) {
         renderer = new FramebufferRenderer(
             renderingOptions.width,
             renderingOptions.height,

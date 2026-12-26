@@ -92,6 +92,7 @@ public class LibretroDroid {
         boolean preferLowLatencyAudio,
         boolean enableVirtualFileSystem,
         boolean enableMicrophone,
+        boolean allowVulkan,
         boolean skipDuplicateFrames,
         ImmersiveMode immersiveMode,
         String language
@@ -144,6 +145,7 @@ public class LibretroDroid {
     public static native void updateVariable(Variable variable);
     public static native Variable[] getVariables();
 
+    public static native boolean isVulkanActive();
     public static native int availableDisks();
     public static native int currentDisk();
     public static native void changeDisk(int index);

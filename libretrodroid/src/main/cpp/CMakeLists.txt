@@ -47,6 +47,12 @@ add_library(libretrodroid SHARED
         renderers/es2/imagerendereres2.cpp
         renderers/es3/imagerendereres3.h
         renderers/es3/imagerendereres3.cpp
+        vulkan/vulkancontext.h
+        vulkan/vulkancontext.cpp
+        vulkan/vulkanfunctions.h
+        vulkan/vulkanfunctions.cpp
+        vulkan/vulkanrenderer.h
+        vulkan/vulkanrenderer.cpp
         audio.h
         audio.cpp
         resamplers/resampler.h

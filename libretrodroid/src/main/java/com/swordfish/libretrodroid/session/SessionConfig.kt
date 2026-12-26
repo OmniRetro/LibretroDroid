@@ -18,6 +18,8 @@ data class SessionConfig(
     val rumbleEventsEnabled: Boolean = true,
     val preferLowLatencyAudio: Boolean = true,
     val enableMicrophone: Boolean = false,
+    /** Lets the core render with Vulkan; it uses OpenGL ES when it or the device cannot. */
+    val allowVulkan: Boolean = false,
     val immersiveMode: ImmersiveMode? = null,
     val glesVersion: GlesVersion,
     // TODO... Refresh rate can change in the lifecycle of a session and should be dynamic.

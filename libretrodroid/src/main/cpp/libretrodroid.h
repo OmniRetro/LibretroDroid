@@ -73,6 +73,7 @@ public:
         bool lowLatencyAudio,
         bool enableVirtualFileSystem,
         bool enableMicrophone,
+        bool allowVulkan,
         std::optional<ImmersiveMode::Config> immersiveModeConfig,
         const std::string& language
     );
@@ -134,6 +135,7 @@ public:
 
     void setRumbleEnabled(bool enabled);
     bool isRumbleEnabled() const;
+    bool isVulkanActive() const;
     void handleRumbleUpdates(const std::function<void(int, float, float)> &handler);
 
     void handleVideoRefresh(const void *data, unsigned width, unsigned height, size_t pitch);

@@ -203,6 +203,14 @@ void LibretroDroid::onContextCreated() {
     struct retro_system_av_info system_av_info {};
     core->retro_get_system_av_info(&system_av_info);
 
+    auto* vulkan = Environment::getInstance().getVulkan();
+    if (vulkan) {
+        auto* negotiation = Environment::getInstance().getVulkanNegotiation();
+        if (!negotiation || !vulkan->createDevice(*negotiation)) {
+            throw LibretroDroidError("The core cannot render with Vulkan", ERROR_GL_NOT_COMPATIBLE);
+        }
+    }
+
     video = nullptr;
     sharedContext = Environment::getInstance().isUseSharedContext()
         ? std::make_unique<SharedContext>()
@@ -216,7 +224,8 @@ void LibretroDroid::onContextCreated() {
         Environment::getInstance().isUseStencil(),
         openglESVersion,
         Environment::getInstance().getPixelFormat(),
-        sharedContext.get()
+        sharedContext.get(),
+        vulkan
     };
 
     auto newVideo = new Video(
@@ -278,6 +287,7 @@ void LibretroDroid::create(
     bool lowLatencyAudio,
     bool enableVirtualFileSystem,
     bool enableMicrophone,
+    bool allowVulkan,
     std::optional<ImmersiveMode::Config> immersiveModeConfig,
     const std::string& language
 ) {
@@ -291,6 +301,7 @@ void LibretroDroid::create(
     Environment::getInstance().setLanguage(language);
     Environment::getInstance().setEnableVirtualFileSystem(enableVirtualFileSystem);
     Environment::getInstance().setEnableMicrophone(enableMicrophone);
+    Environment::getInstance().setVulkanAllowed(allowVulkan);
 
     openglESVersion = GLESVersion;
     screenRefreshRate = refreshRate;
@@ -565,6 +576,10 @@ void LibretroDroid::refreshAspectRatio() {
 
 void LibretroDroid::setRumbleEnabled(bool enabled) {
     rumbleEnabled = enabled;
+}
+
+bool LibretroDroid::isVulkanActive() const {
+    return Environment::getInstance().getVulkan() != nullptr;
 }
 
 bool LibretroDroid::isRumbleEnabled() const {
