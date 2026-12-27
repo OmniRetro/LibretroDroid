@@ -540,6 +540,11 @@ bool LibretroDroid::step() {
         rumble->fetchFromEnvironment();
     }
 
+    auto newFrameRate = Environment::getInstance().takeNewFrameRate();
+    if (fpsSync && newFrameRate.has_value()) {
+        fpsSync = std::make_unique<FPSSync>(newFrameRate.value(), screenRefreshRate);
+    }
+
     // Some games override the core geometry at runtime. These fields get updated in retro_run().
     if (video && Environment::getInstance().isGameGeometryUpdated()) {
         Environment::getInstance().clearGameGeometryUpdated();

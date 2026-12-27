@@ -160,11 +160,7 @@ VkDevice VulkanContext::createDeviceForCore(VkPhysicalDevice gpu, void* opaque, 
         info->ppEnabledExtensionNames,
         info->ppEnabledExtensionNames + info->enabledExtensionCount
     );
-    std::vector<const char*> ours = DEVICE_EXTENSIONS;
-    if (self->gpuWaitsForCopy) {
-        ours.push_back(VK_KHR_EXTERNAL_SEMAPHORE_FD_EXTENSION_NAME);
-    }
-    for (auto name : ours) {
+    for (auto name : self->extensionsForUs()) {
         auto same = [&](const char* enabled) { return strcmp(enabled, name) == 0; };
         if (std::none_of(extensions.begin(), extensions.end(), same)) {
             extensions.push_back(name);
@@ -184,17 +180,39 @@ VkDevice VulkanContext::createDeviceForCore(VkPhysicalDevice gpu, void* opaque, 
     return created;
 }
 
-bool VulkanContext::createDevice(const retro_hw_render_context_negotiation_interface_vulkan& negotiation) {
-    if (negotiation.interface_version < 2 || !negotiation.create_device2) {
-        LOGE("Vulkan: the core cannot create its device from ours");
+/** The extensions a device needs for us, besides the ones the core wants. */
+std::vector<const char*> VulkanContext::extensionsForUs() const {
+    std::vector<const char*> extensions = DEVICE_EXTENSIONS;
+    if (gpuWaitsForCopy) {
+        extensions.push_back(VK_KHR_EXTERNAL_SEMAPHORE_FD_EXTENSION_NAME);
+    }
+    return extensions;
+}
+
+bool VulkanContext::askCoreForDevice(
+    const retro_hw_render_context_negotiation_interface_vulkan& negotiation,
+    retro_vulkan_context& context
+) {
+    if (negotiation.interface_version >= 2 && negotiation.create_device2) {
+        return negotiation.create_device2(
+            &context, instance, gpu, surface, vk.vkGetInstanceProcAddr, &VulkanContext::createDeviceForCore, this
+        );
+    }
+    if (!negotiation.create_device) {
         return false;
     }
-
-    retro_vulkan_context context = {};
-    bool created = negotiation.create_device2(
-        &context, instance, gpu, surface, vk.vkGetInstanceProcAddr, &VulkanContext::createDeviceForCore, this
+    // The older way: the core creates the device alone, and adds what we name to what it wants.
+    auto extensions = extensionsForUs();
+    VkPhysicalDeviceFeatures features = {};
+    return negotiation.create_device(
+        &context, instance, gpu, surface, vk.vkGetInstanceProcAddr,
+        extensions.data(), extensions.size(), nullptr, 0, &features
     );
-    if (!created) {
+}
+
+bool VulkanContext::createDevice(const retro_hw_render_context_negotiation_interface_vulkan& negotiation) {
+    retro_vulkan_context context = {};
+    if (!askCoreForDevice(negotiation, context)) {
         LOGE("Vulkan: the core could not create its device");
         return false;
     }

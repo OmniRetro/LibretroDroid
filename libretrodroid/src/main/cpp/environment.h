@@ -30,6 +30,7 @@
 #include <set>
 #include <cstdarg>
 
+#include <optional>
 #include "vulkan/vulkancontext.h"
 #include "../../libretro-common/include/libretro.h"
 #include "log.h"
@@ -114,6 +115,7 @@ public:
     float getGameGeometryAspectRatio() const;
     bool isGameGeometryUpdated() const;
     void clearGameGeometryUpdated();
+    std::optional<double> takeNewFrameRate();
 
     std::array<libretrodroid::RumbleState, 4> & getLastRumbleStates();
 
@@ -159,6 +161,8 @@ private:
     bool screenRotationUpdated = false;
 
     bool gameGeometryUpdated = false;
+    /** Set when the core changed its frame rate, as a European game does; taken by [takeNewFrameRate]. */
+    std::optional<double> newFrameRate;
     unsigned gameGeometryWidth = 0;
     unsigned gameGeometryHeight = 0;
     float gameGeometryAspectRatio = -1.0f;

@@ -179,6 +179,10 @@ object LibretroDroidSession {
         return execute { LibretroDroid.unserializeStateWithTrailingZeros(data) }
     }
 
+    suspend fun flushFiles() {
+        execute { LibretroDroid.flushFiles() }
+    }
+
     suspend fun serializeSRAM(): ByteArray {
         return execute { LibretroDroid.serializeSRAM() }
     }

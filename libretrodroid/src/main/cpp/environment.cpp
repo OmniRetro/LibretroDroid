@@ -65,6 +65,7 @@ void Environment::deinitialize() {
     screenRotation = 0;
 
     gameGeometryUpdated = false;
+    newFrameRate = std::nullopt;
     gameGeometryWidth = 0;
     gameGeometryHeight = 0;
     gameGeometryAspectRatio = -1.0f;
@@ -408,8 +409,9 @@ bool Environment::handle_callback_environment(unsigned cmd, void *data) {
             LOGD("Called RETRO_ENVIRONMENT_GET_PERF_INTERFACE");
             return false;
 
-            // TODO... RETRO_ENVIRONMENT_SET_SYSTEM_AV_INFO can also change frame-rate
         case RETRO_ENVIRONMENT_SET_SYSTEM_AV_INFO:
+            newFrameRate = static_cast<struct retro_system_av_info*>(data)->timing.fps;
+            [[fallthrough]];
         case RETRO_ENVIRONMENT_SET_GEOMETRY: {
             struct retro_game_geometry *geometry = static_cast<struct retro_game_geometry *>(data);
             gameGeometryHeight = geometry->base_height;
@@ -510,6 +512,12 @@ float Environment::getScreenRotation() const {
 
 bool Environment::isGameGeometryUpdated() const {
     return gameGeometryUpdated;
+}
+
+std::optional<double> Environment::takeNewFrameRate() {
+    auto rate = newFrameRate;
+    newFrameRate = std::nullopt;
+    return rate;
 }
 
 void Environment::clearGameGeometryUpdated() {

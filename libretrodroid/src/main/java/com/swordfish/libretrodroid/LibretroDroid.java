@@ -140,6 +140,8 @@ public class LibretroDroid {
     public static native void setCheat(int index, boolean enable, String code);
     public static native void resetCheat();
 
+    /** Writes what the core still holds in memory of the files it has open, such as the end of a memory card. */
+    public static native void flushFiles();
     public static native byte[] serializeSRAM();
     public static native boolean unserializeSRAM(byte[] sram);
 

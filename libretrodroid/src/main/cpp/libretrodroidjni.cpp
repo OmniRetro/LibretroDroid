@@ -19,6 +19,7 @@
 
 #include <EGL/egl.h>
 
+#include <cstdio>
 #include <memory>
 #include <string>
 #include <vector>
@@ -306,6 +307,14 @@ JNIEXPORT jboolean JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_unseri
 
     env->ReleaseByteArrayElements(sram, data, JNI_ABORT);
     return restored ? JNI_TRUE : JNI_FALSE;
+}
+
+JNIEXPORT void JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_flushFiles(
+    JNIEnv* env,
+    jclass obj
+) {
+    // With no file given, every file opened for writing in the process, those of the core included.
+    fflush(nullptr);
 }
 
 JNIEXPORT jbyteArray JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_serializeSRAM(

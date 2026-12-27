@@ -86,6 +86,11 @@ private:
     bool createSurface();
     bool pickGpu();
     bool createSlots();
+    std::vector<const char*> extensionsForUs() const;
+    bool askCoreForDevice(
+        const retro_hw_render_context_negotiation_interface_vulkan& negotiation,
+        retro_vulkan_context& context
+    );
     void resizeSlots(unsigned width, unsigned height);
     void createBuffer(Slot& slot);
     void destroyBuffer(Slot& slot);
