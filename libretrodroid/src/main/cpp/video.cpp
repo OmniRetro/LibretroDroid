@@ -142,7 +142,37 @@ void Video::renderFrame() {
     renderFrame(0, immersiveModeEnabled);
 }
 
+namespace {
+
+// The frame is drawn from arrays in memory, which a vertex array or a buffer the core left bound would replace
+// (Flycast leaves both). They are given back to the core afterwards.
+class DefaultVertexState {
+public:
+    DefaultVertexState() {
+        glGetIntegerv(GL_VERTEX_ARRAY_BINDING, &vertexArray);
+        glGetIntegerv(GL_ARRAY_BUFFER_BINDING, &arrayBuffer);
+        glBindVertexArray(0);
+        glBindBuffer(GL_ARRAY_BUFFER, 0);
+    }
+
+    ~DefaultVertexState() {
+        glBindVertexArray(vertexArray);
+        glBindBuffer(GL_ARRAY_BUFFER, arrayBuffer);
+    }
+
+    DefaultVertexState(const DefaultVertexState&) = delete;
+    DefaultVertexState& operator=(const DefaultVertexState&) = delete;
+
+private:
+    GLint vertexArray = 0;
+    GLint arrayBuffer = 0;
+};
+
+} // namespace
+
 void Video::renderFrame(GLuint targetFramebuffer, bool showBackground) {
+    DefaultVertexState vertexState;
+
     glDisable(GL_DEPTH_TEST);
 
     glBindFramebuffer(GL_FRAMEBUFFER, targetFramebuffer);

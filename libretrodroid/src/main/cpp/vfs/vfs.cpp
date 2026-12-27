@@ -20,6 +20,8 @@
 #include <unistd.h>
 #include <cstddef>
 #include <optional>
+#include <algorithm>
+#include <string>
 #include <sys/stat.h>
 
 #include "vfs/vfs_implementation.h"
@@ -274,9 +276,18 @@ int VFS::virtualStat(const char *path, int64_t *size) {
     return RETRO_VFS_STAT_IS_VALID;
 }
 
+// A core may join a folder and a file name with a second slash (Flycast: /disc//track01.bin).
+static std::string withoutRepeatedSlashes(const char* path) {
+    std::string result(path);
+    auto isRepeated = [](char left, char right) { return left == '/' && right == '/'; };
+    result.erase(std::unique(result.begin(), result.end(), isRepeated), result.end());
+    return result;
+}
+
 VFSFile* VFS::findVirtualFile(const char *path) {
+    const std::string wanted = withoutRepeatedSlashes(path);
     for (auto& virtualFile : virtualFiles) {
-        if (strcmp(path, virtualFile.getFileName().data()) == 0) {
+        if (virtualFile.getFileName() == wanted) {
             return &virtualFile;
         }
     }
