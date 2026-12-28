@@ -360,6 +360,19 @@ JNIEXPORT jbyteArray JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_syst
     return result;
 }
 
+JNIEXPORT jboolean JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_writeSystemMemory(
+    JNIEnv* env,
+    jclass obj,
+    jintArray offsets,
+    jbyteArray bytes
+) {
+    std::vector<int32_t> nativeOffsets(env->GetArrayLength(offsets));
+    env->GetIntArrayRegion(offsets, 0, static_cast<jsize>(nativeOffsets.size()), nativeOffsets.data());
+    std::vector<int8_t> nativeBytes(env->GetArrayLength(bytes));
+    env->GetByteArrayRegion(bytes, 0, static_cast<jsize>(nativeBytes.size()), nativeBytes.data());
+    return LibretroDroid::getInstance().writeSystemMemory(nativeOffsets, nativeBytes) ? JNI_TRUE : JNI_FALSE;
+}
+
 JNIEXPORT jbyteArray JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_serializeSRAM(
     JNIEnv* env,
     jclass obj

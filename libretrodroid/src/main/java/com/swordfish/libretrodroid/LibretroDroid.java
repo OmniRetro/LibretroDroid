@@ -144,6 +144,7 @@ public class LibretroDroid {
     public static native void flushFiles();
     public static native byte[] serializeSRAM();
     public static native byte[] systemMemory();
+    public static native boolean writeSystemMemory(int[] offsets, byte[] bytes);
     public static native boolean unserializeSRAM(byte[] sram);
 
     public static native void updateVariable(Variable variable);

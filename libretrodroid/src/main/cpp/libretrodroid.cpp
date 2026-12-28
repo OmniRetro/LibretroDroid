@@ -195,6 +195,19 @@ std::vector<int8_t> LibretroDroid::systemMemory() {
     return {source, source + size};
 }
 
+bool LibretroDroid::writeSystemMemory(const std::vector<int32_t>& offsets, const std::vector<int8_t>& bytes) {
+    size_t size = core->retro_get_memory_size(RETRO_MEMORY_SYSTEM_RAM);
+    auto* target = static_cast<int8_t*>(core->retro_get_memory_data(RETRO_MEMORY_SYSTEM_RAM));
+    if (target == nullptr || offsets.size() != bytes.size()) return false;
+    for (int32_t offset : offsets) {
+        if (offset < 0 || static_cast<size_t>(offset) >= size) return false;
+    }
+    for (size_t i = 0; i < offsets.size(); i++) {
+        target[offsets[i]] = bytes[i];
+    }
+    return true;
+}
+
 void LibretroDroid::onSurfaceChanged(unsigned int width, unsigned int height) {
     LOGD("Performing libretrodroid onSurfaceChanged");
     if (!video) return;

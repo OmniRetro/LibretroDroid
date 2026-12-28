@@ -201,6 +201,11 @@ object LibretroDroidSession {
         return execute { LibretroDroid.systemMemory() }
     }
 
+    /** Writes each byte at its offset in the main memory, all between the same two frames, or none (false). */
+    suspend fun writeSystemMemory(offsets: IntArray, bytes: ByteArray): Boolean {
+        return execute { LibretroDroid.writeSystemMemory(offsets, bytes) }
+    }
+
     suspend fun serializeSRAM(): ByteArray {
         return execute { LibretroDroid.serializeSRAM() }
     }
