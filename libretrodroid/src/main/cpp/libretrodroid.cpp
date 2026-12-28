@@ -543,6 +543,7 @@ bool LibretroDroid::step() {
     auto newFrameRate = Environment::getInstance().takeNewFrameRate();
     if (fpsSync && newFrameRate.has_value()) {
         fpsSync = std::make_unique<FPSSync>(newFrameRate.value(), screenRefreshRate);
+        contentFps = newFrameRate.value();
     }
 
     // Some games override the core geometry at runtime. These fields get updated in retro_run().
@@ -599,6 +600,22 @@ bool LibretroDroid::isVulkanActive() const {
 
 uint64_t LibretroDroid::newPictureCount() const {
     return newPictures;
+}
+
+const char* LibretroDroid::coreName() const {
+    struct retro_system_info info {};
+    core->retro_get_system_info(&info);
+    return info.library_name;
+}
+
+const char* LibretroDroid::coreVersion() const {
+    struct retro_system_info info {};
+    core->retro_get_system_info(&info);
+    return info.library_version;
+}
+
+double LibretroDroid::contentFrameRate() const {
+    return contentFps;
 }
 
 bool LibretroDroid::isRumbleEnabled() const {
@@ -699,6 +716,7 @@ void LibretroDroid::afterGameLoad() {
     core->retro_get_system_av_info(&system_av_info);
 
     fpsSync = std::make_unique<FPSSync>(system_av_info.timing.fps, screenRefreshRate);
+    contentFps = system_av_info.timing.fps;
 
     double inputSampleRate = system_av_info.timing.sample_rate * fpsSync->getTimeStretchFactor();
 

@@ -68,6 +68,31 @@ JNIEXPORT jlong JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_newPictur
     return static_cast<jlong>(LibretroDroid::getInstance().newPictureCount());
 }
 
+JNIEXPORT jstring JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_coreName(
+    JNIEnv* env,
+    jclass obj
+) {
+    const char* name = LibretroDroid::getInstance().coreName();
+    if (name == nullptr) return nullptr;
+    return env->NewStringUTF(name);
+}
+
+JNIEXPORT jstring JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_coreVersion(
+    JNIEnv* env,
+    jclass obj
+) {
+    const char* version = LibretroDroid::getInstance().coreVersion();
+    if (version == nullptr) return nullptr;
+    return env->NewStringUTF(version);
+}
+
+JNIEXPORT jdouble JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_contentFrameRate(
+    JNIEnv* env,
+    jclass obj
+) {
+    return LibretroDroid::getInstance().contentFrameRate();
+}
+
 JNIEXPORT jint JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_availableDisks(
     JNIEnv* env,
     jclass obj

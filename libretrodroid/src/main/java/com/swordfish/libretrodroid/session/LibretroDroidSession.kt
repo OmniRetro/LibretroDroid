@@ -33,6 +33,13 @@ data class PictureCount(
     val nanos: Long,
 )
 
+/** What the core says about itself ([name] and [version] null when it gives none) and the frame rate of the content. */
+data class CoreFacts(
+    val name: String?,
+    val version: String?,
+    val framesPerSecond: Double,
+)
+
 object LibretroDroidSession {
     private lateinit var config: SessionConfig
     private var teardown = CountDownLatch(1)
@@ -240,6 +247,12 @@ object LibretroDroidSession {
     /** New pictures the core gave so far with the time of that reading, both read on the emulation thread. */
     suspend fun pictureCount(): PictureCount {
         return execute { PictureCount(LibretroDroid.newPictureCount(), System.nanoTime()) }
+    }
+
+    suspend fun coreFacts(): CoreFacts {
+        return execute {
+            CoreFacts(LibretroDroid.coreName(), LibretroDroid.coreVersion(), LibretroDroid.contentFrameRate())
+        }
     }
 
     suspend fun getAvailableDisks(): Int {

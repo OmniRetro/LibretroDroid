@@ -49,6 +49,9 @@ JNIEXPORT void JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_setControl
 JNIEXPORT void JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_updateVariable(JNIEnv* env, jclass obj, jobject variable);
 JNIEXPORT jboolean JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_isVulkanActive(JNIEnv* env, jclass obj);
 JNIEXPORT jlong JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_newPictureCount(JNIEnv* env, jclass obj);
+JNIEXPORT jstring JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_coreName(JNIEnv* env, jclass obj);
+JNIEXPORT jstring JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_coreVersion(JNIEnv* env, jclass obj);
+JNIEXPORT jdouble JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_contentFrameRate(JNIEnv* env, jclass obj);
 JNIEXPORT jint JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_availableDisks(JNIEnv* env, jclass obj);
 JNIEXPORT jint JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_currentDisk(JNIEnv* env, jclass obj);
 JNIEXPORT void JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_changeDisk(JNIEnv* env, jclass obj, jint index);

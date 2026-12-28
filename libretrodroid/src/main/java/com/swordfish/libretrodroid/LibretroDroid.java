@@ -150,6 +150,11 @@ public class LibretroDroid {
 
     public static native boolean isVulkanActive();
     public static native long newPictureCount();
+    /** The name and version the core gives about itself: null when it gives none. */
+    public static native String coreName();
+    public static native String coreVersion();
+    /** The frame rate of the content in force, which a core may change during a game. */
+    public static native double contentFrameRate();
     public static native int availableDisks();
     public static native int currentDisk();
     public static native void changeDisk(int index);
