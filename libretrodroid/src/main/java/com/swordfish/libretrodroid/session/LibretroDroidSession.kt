@@ -196,6 +196,11 @@ object LibretroDroidSession {
         execute { LibretroDroid.flushFiles() }
     }
 
+    /** A copy of the main memory of the console between two frames, as the core holds it. */
+    suspend fun systemMemory(): ByteArray {
+        return execute { LibretroDroid.systemMemory() }
+    }
+
     suspend fun serializeSRAM(): ByteArray {
         return execute { LibretroDroid.serializeSRAM() }
     }

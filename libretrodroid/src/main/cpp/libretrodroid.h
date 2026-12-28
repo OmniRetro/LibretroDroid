@@ -138,6 +138,7 @@ public:
     bool isRumbleEnabled() const;
     bool isVulkanActive() const;
     uint64_t newPictureCount() const;
+    std::vector<int8_t> systemMemory();
     const char* coreName() const;
     const char* coreVersion() const;
     double contentFrameRate() const;

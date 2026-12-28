@@ -188,6 +188,13 @@ std::vector<int8_t> LibretroDroid::serializeSRAM() {
     return {source, source + size};
 }
 
+std::vector<int8_t> LibretroDroid::systemMemory() {
+    size_t size = core->retro_get_memory_size(RETRO_MEMORY_SYSTEM_RAM);
+    auto* source = static_cast<int8_t*>(core->retro_get_memory_data(RETRO_MEMORY_SYSTEM_RAM));
+    if (source == nullptr) return {};
+    return {source, source + size};
+}
+
 void LibretroDroid::onSurfaceChanged(unsigned int width, unsigned int height) {
     LOGD("Performing libretrodroid onSurfaceChanged");
     if (!video) return;

@@ -349,6 +349,17 @@ JNIEXPORT void JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_flushFiles
     fflush(nullptr);
 }
 
+JNIEXPORT jbyteArray JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_systemMemory(
+    JNIEnv* env,
+    jclass obj
+) {
+    auto data = LibretroDroid::getInstance().systemMemory();
+    auto size = static_cast<jsize>(data.size());
+    jbyteArray result = env->NewByteArray(size);
+    env->SetByteArrayRegion(result, 0, size, data.data());
+    return result;
+}
+
 JNIEXPORT jbyteArray JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_serializeSRAM(
     JNIEnv* env,
     jclass obj
