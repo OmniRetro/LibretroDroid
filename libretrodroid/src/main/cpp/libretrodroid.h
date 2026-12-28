@@ -138,6 +138,9 @@ public:
     bool isRumbleEnabled() const;
     bool isVulkanActive() const;
     uint64_t newPictureCount() const;
+    std::vector<int8_t> systemMemory();
+    /** Writes every byte or none: false when the core gives no memory or an offset is outside it. */
+    bool writeSystemMemory(const std::vector<int32_t>& offsets, const std::vector<int8_t>& bytes);
     const char* coreName() const;
     const char* coreVersion() const;
     double contentFrameRate() const;

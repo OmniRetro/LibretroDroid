@@ -143,6 +143,8 @@ public class LibretroDroid {
     /** Writes what the core still holds in memory of the files it has open, such as the end of a memory card. */
     public static native void flushFiles();
     public static native byte[] serializeSRAM();
+    public static native byte[] systemMemory();
+    public static native boolean writeSystemMemory(int[] offsets, byte[] bytes);
     public static native boolean unserializeSRAM(byte[] sram);
 
     public static native void updateVariable(Variable variable);
