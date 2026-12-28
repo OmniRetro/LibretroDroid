@@ -27,6 +27,12 @@ import kotlin.properties.Delegates
 private const val LOG_TAG = "LibretroDroidSession"
 private const val TEARDOWN_TIMEOUT_MS = 5_000L
 
+/** [pictures] new pictures given by the core when [nanos] of [System.nanoTime] was read. */
+data class PictureCount(
+    val pictures: Long,
+    val nanos: Long,
+)
+
 object LibretroDroidSession {
     private lateinit var config: SessionConfig
     private var teardown = CountDownLatch(1)
@@ -229,6 +235,11 @@ object LibretroDroidSession {
 
     suspend fun isVulkanActive(): Boolean {
         return execute { LibretroDroid.isVulkanActive() }
+    }
+
+    /** New pictures the core gave so far with the time of that reading, both read on the emulation thread. */
+    suspend fun pictureCount(): PictureCount {
+        return execute { PictureCount(LibretroDroid.newPictureCount(), System.nanoTime()) }
     }
 
     suspend fun getAvailableDisks(): Int {

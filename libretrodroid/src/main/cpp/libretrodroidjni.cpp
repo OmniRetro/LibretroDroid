@@ -61,6 +61,13 @@ JNIEXPORT jboolean JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_isVulk
     return LibretroDroid::getInstance().isVulkanActive();
 }
 
+JNIEXPORT jlong JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_newPictureCount(
+    JNIEnv* env,
+    jclass obj
+) {
+    return static_cast<jlong>(LibretroDroid::getInstance().newPictureCount());
+}
+
 JNIEXPORT jint JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_availableDisks(
     JNIEnv* env,
     jclass obj

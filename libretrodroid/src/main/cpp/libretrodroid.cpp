@@ -597,6 +597,10 @@ bool LibretroDroid::isVulkanActive() const {
     return Environment::getInstance().getVulkan() != nullptr;
 }
 
+uint64_t LibretroDroid::newPictureCount() const {
+    return newPictures;
+}
+
 bool LibretroDroid::isRumbleEnabled() const {
     return rumbleEnabled;
 }
@@ -625,6 +629,7 @@ void LibretroDroid::handleVideoRefresh(
 ) {
     if (video && data != nullptr) {
         frameSubmitted = true;
+        newPictures++;
         if (sharedContext) sharedContext->bindFrontend();
         video->onNewFrame(data, width, height, pitch);
         video->renderFrame();

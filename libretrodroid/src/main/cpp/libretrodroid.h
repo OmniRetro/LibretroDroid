@@ -137,6 +137,7 @@ public:
     void setRumbleEnabled(bool enabled);
     bool isRumbleEnabled() const;
     bool isVulkanActive() const;
+    uint64_t newPictureCount() const;
     void handleRumbleUpdates(const std::function<void(int, float, float)> &handler);
 
     void handleVideoRefresh(const void *data, unsigned width, unsigned height, size_t pitch);
@@ -182,6 +183,8 @@ private:
     float defaultAspectRatio = 1.0;
     bool dirtyVideo = false;
     bool frameSubmitted = false;
+    // Touched by the emulation thread only, never reset.
+    uint64_t newPictures = 0;
     InitializationStage initializationStage = InitializationStage::New;
 
     std::unique_ptr<Core> core;

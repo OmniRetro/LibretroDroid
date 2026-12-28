@@ -149,6 +149,7 @@ public class LibretroDroid {
     public static native Variable[] getVariables();
 
     public static native boolean isVulkanActive();
+    public static native long newPictureCount();
     public static native int availableDisks();
     public static native int currentDisk();
     public static native void changeDisk(int index);
