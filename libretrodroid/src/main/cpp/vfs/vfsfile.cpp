@@ -20,9 +20,11 @@
 #include <utility>
 #include <unistd.h>
 
-libretrodroid::VFSFile::VFSFile(std::string path, const int fd)
+libretrodroid::VFSFile::VFSFile(std::string path, const int fd, int64_t offset, int64_t length)
     : virtualPath(std::move(path))
     , fd(new FDWrapper(fd))
+    , offset(offset)
+    , length(length)
 { }
 
 const std::string &libretrodroid::VFSFile::getFileName() const {
@@ -31,4 +33,16 @@ const std::string &libretrodroid::VFSFile::getFileName() const {
 
 int libretrodroid::VFSFile::getFD() const {
     return fd->getFD();
+}
+
+int64_t libretrodroid::VFSFile::getOffset() const {
+    return offset;
+}
+
+int64_t libretrodroid::VFSFile::getLength() const {
+    return length;
+}
+
+bool libretrodroid::VFSFile::isWhole() const {
+    return offset == 0 && length == NO_LENGTH;
 }

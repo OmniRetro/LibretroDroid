@@ -355,7 +355,10 @@ object LibretroDroidSession {
             is SessionConfig.GameSource.Path -> LibretroDroid.loadGameFromPath(game.path)
             is SessionConfig.GameSource.Bytes -> LibretroDroid.loadGameFromBytes(game.bytes)
             is SessionConfig.GameSource.VirtualFiles -> LibretroDroid.loadGameFromVirtualFiles(
-                game.files.map { DetachedVirtualFile(it.virtualPath, it.fileDescriptor.detachFd()) }
+                game.files.map { file ->
+                    val length = file.length ?: -1
+                    DetachedVirtualFile(file.virtualPath, file.fileDescriptor.detachFd(), file.offset, length)
+                }
             )
         }
 

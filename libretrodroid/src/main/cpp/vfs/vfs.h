@@ -28,11 +28,20 @@
 #include <string>
 #include <memory>
 #include <optional>
+#include <mutex>
+#include <unordered_map>
 
 namespace libretrodroid {
 
 class VFS {
 public:
+    // The part of a file a stream shows, as the file clamps it, and the position in that part.
+    struct Part {
+        int64_t start;
+        int64_t length;
+        int64_t position;
+    };
+
     static constexpr uint32_t SUPPORTED_VERSION = 4;
     static VFS& getInstance()
     {
@@ -53,6 +62,11 @@ private:
     int virtualStat(const char *path, int64_t *size);
 
     VFSFile* findVirtualFile(const char* path);
+
+    static Part clampedPart(const VFSFile& virtualFile, int64_t fileSize);
+    // The caller holds partStreamsMutex.
+    Part* findPart(struct retro_vfs_file_handle* stream);
+    void forgetPart(struct retro_vfs_file_handle* stream);
 
 public:
 
@@ -81,6 +95,11 @@ public:
 
 private:
     std::vector<VFSFile> virtualFiles;
+
+    // Streams on a part of a file. Every stream takes the mutex to look itself up; only the reads of a part
+    // go to the file outside it.
+    std::mutex partStreamsMutex;
+    std::unordered_map<struct retro_vfs_file_handle*, Part> partStreams;
 
 };
 

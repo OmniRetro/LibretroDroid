@@ -442,6 +442,11 @@ void LibretroDroid::loadGameFromVirtualFiles(std::vector<VFSFile> virtualFiles) 
 
     bool loadUsingVFS = system_info.need_fullpath || virtualFiles.size() > 1;
 
+    if (!loadUsingVFS && !virtualFiles[0].isWhole()) {
+        LOGE("A part of a file can only be given through the virtual files.");
+        throw std::runtime_error("A part of a file needs a core that loads by path");
+    }
+
     struct retro_game_info game_info {};
     game_info.path = Utils::cloneToCString(firstFilePath);
     game_info.meta = nullptr;

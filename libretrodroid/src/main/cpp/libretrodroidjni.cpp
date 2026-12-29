@@ -583,6 +583,17 @@ JNIEXPORT void JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_loadGameFr
                 "()I"
         );
 
+        jmethodID getOffsetMethodID = env->GetMethodID(
+                env->FindClass("com/swordfish/libretrodroid/DetachedVirtualFile"),
+                "getOffset",
+                "()J"
+        );
+        jmethodID getLengthMethodID = env->GetMethodID(
+                env->FindClass("com/swordfish/libretrodroid/DetachedVirtualFile"),
+                "getLength",
+                "()J"
+        );
+
         std::vector<VFSFile> virtualFiles;
 
         JavaUtils::forEachOnJavaIterable(env, virtualFileList, [&](jobject item) {
@@ -592,7 +603,9 @@ JNIEXPORT void JNICALL Java_com_swordfish_libretrodroid_LibretroDroid_loadGameFr
             ));
 
             int fileDescriptor = env->CallIntMethod(item, getFileDescriptorMethodID);
-            virtualFiles.emplace_back(VFSFile(virtualFileName.stdString(), fileDescriptor));
+            int64_t offset = env->CallLongMethod(item, getOffsetMethodID);
+            int64_t length = env->CallLongMethod(item, getLengthMethodID);
+            virtualFiles.emplace_back(VFSFile(virtualFileName.stdString(), fileDescriptor, offset, length));
         });
 
         LibretroDroid::getInstance().loadGameFromVirtualFiles(std::move(virtualFiles));

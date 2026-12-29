@@ -18,9 +18,11 @@
 #include "vfs.h"
 
 #include <unistd.h>
+#include <cerrno>
 #include <cstddef>
 #include <optional>
 #include <algorithm>
+#include <cstdint>
 #include <string>
 #include <sys/stat.h>
 
@@ -29,6 +31,50 @@
 #include "../utils/utils.h"
 
 namespace libretrodroid {
+
+static int64_t seekInPart(VFS::Part& part, int64_t offset, int seekPosition) {
+    int64_t base = 0;
+    if (seekPosition == SEEK_CUR) {
+        base = part.position;
+    }
+    if (seekPosition == SEEK_END) {
+        base = part.length;
+    }
+
+    bool overflows = (offset > 0 && base > INT64_MAX - offset);
+    if (overflows || base + offset < 0) {
+        return -1;
+    }
+
+    part.position = base + offset;
+    return 0;
+}
+
+// The duplicated descriptors of a file share one position: pread64 leaves it alone, so streams read at the same time.
+static int64_t readInPart(struct retro_vfs_file_handle* stream, const VFS::Part& part, void* buffer, uint64_t len) {
+    const int64_t left = part.length - part.position;
+    if (left <= 0) {
+        return 0;
+    }
+
+    const uint64_t wanted = std::min(len, static_cast<uint64_t>(left));
+    uint64_t count = 0;
+    while (count < wanted) {
+        const off64_t position = part.start + part.position + static_cast<int64_t>(count);
+        const ssize_t result = pread64(fileno(stream->fp), static_cast<char*>(buffer) + count, wanted - count, position);
+        if (result < 0 && errno == EINTR) {
+            continue;
+        }
+        if (result < 0) {
+            return -1;
+        }
+        if (result == 0) {
+            break;
+        }
+        count += static_cast<uint64_t>(result);
+    }
+    return static_cast<int64_t>(count);
+}
 
 const char *VFS::path(struct retro_vfs_file_handle* stream) {
     LOGV("VFS Calling path");
@@ -47,26 +93,66 @@ struct retro_vfs_file_handle* VFS::open(const char* path, unsigned int mode, uns
 
 int VFS::close(struct retro_vfs_file_handle *stream) {
     LOGV("VFS Calling close");
+    VFS::getInstance().forgetPart(stream);
     return retro_vfs_file_close_impl(stream);
 }
 
 int64_t VFS::size(struct retro_vfs_file_handle *stream) {
     LOGV("VFS Calling size");
+    VFS& vfs = VFS::getInstance();
+    {
+        std::lock_guard<std::mutex> lock(vfs.partStreamsMutex);
+        Part* part = vfs.findPart(stream);
+        if (part != nullptr) {
+            return part->length;
+        }
+    }
     return retro_vfs_file_size_impl(stream);
 }
 
 int64_t VFS::tell(struct retro_vfs_file_handle *stream) {
     LOGV("VFS Calling tell");
+    VFS& vfs = VFS::getInstance();
+    {
+        std::lock_guard<std::mutex> lock(vfs.partStreamsMutex);
+        Part* part = vfs.findPart(stream);
+        if (part != nullptr) {
+            return part->position;
+        }
+    }
     return retro_vfs_file_tell_impl(stream);
 }
 
 int64_t VFS::seek(struct retro_vfs_file_handle *stream, int64_t offset, int seek_position) {
     LOGV("VFS Calling seek");
+    VFS& vfs = VFS::getInstance();
+    {
+        std::lock_guard<std::mutex> lock(vfs.partStreamsMutex);
+        Part* part = vfs.findPart(stream);
+        if (part != nullptr) {
+            return seekInPart(*part, offset, seek_position);
+        }
+    }
     return retro_vfs_file_seek_impl(stream, offset, seek_position);
 }
 
 int64_t VFS::read(struct retro_vfs_file_handle *stream, void *s, uint64_t len) {
     LOGV("VFS Calling read");
+    VFS& vfs = VFS::getInstance();
+    {
+        std::unique_lock<std::mutex> lock(vfs.partStreamsMutex);
+        Part* found = vfs.findPart(stream);
+        if (found != nullptr) {
+            const Part part = *found;
+            lock.unlock();
+            const int64_t count = readInPart(stream, part, s, len);
+            if (count > 0) {
+                lock.lock();
+                found->position = part.position + count;
+            }
+            return count;
+        }
+    }
     return retro_vfs_file_read_impl(stream, s, len);
 }
 
@@ -241,6 +327,11 @@ struct retro_vfs_file_handle* VFS::virtualOpen(const char *path, unsigned int mo
 
     LOGV("VFS Virtual file size: %zu", size);
 
+    Part part = clampedPart(*virtualFile, static_cast<int64_t>(size));
+    if (!virtualFile->isWhole()) {
+        size = static_cast<size_t>(part.length);
+    }
+
     // 0: the close skips it. fclose(fp) already closes the descriptor.
     stream->fd = 0;
     stream->hints = hints;
@@ -252,6 +343,11 @@ struct retro_vfs_file_handle* VFS::virtualOpen(const char *path, unsigned int mo
     stream->mapsize = 0;
     stream->mapped = nullptr;
     stream->scheme = VFS_SCHEME_NONE;
+
+    if (!virtualFile->isWhole()) {
+        std::lock_guard<std::mutex> lock(partStreamsMutex);
+        partStreams[stream] = part;
+    }
 
     return stream;
 }
@@ -273,8 +369,34 @@ int VFS::virtualStat(const char *path, int64_t *size) {
 
     if (size != nullptr) {
         *size = static_cast<int64_t>(statBuffer.st_size);
+        if (!virtualFile->isWhole()) {
+            *size = clampedPart(*virtualFile, *size).length;
+        }
     }
     return RETRO_VFS_STAT_IS_VALID;
+}
+
+VFS::Part VFS::clampedPart(const VFSFile& virtualFile, int64_t fileSize) {
+    int64_t start = std::clamp<int64_t>(virtualFile.getOffset(), 0, fileSize);
+    int64_t left = fileSize - start;
+    int64_t length = left;
+    if (virtualFile.getLength() != VFSFile::NO_LENGTH) {
+        length = std::clamp<int64_t>(virtualFile.getLength(), 0, left);
+    }
+    return Part { start, length, 0 };
+}
+
+VFS::Part* VFS::findPart(struct retro_vfs_file_handle* stream) {
+    auto found = partStreams.find(stream);
+    if (found == partStreams.end()) {
+        return nullptr;
+    }
+    return &found->second;
+}
+
+void VFS::forgetPart(struct retro_vfs_file_handle* stream) {
+    std::lock_guard<std::mutex> lock(partStreamsMutex);
+    partStreams.erase(stream);
 }
 
 // A core may join a folder and a file name with a second slash (Flycast: /disc//track01.bin).

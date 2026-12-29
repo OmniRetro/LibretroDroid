@@ -18,6 +18,8 @@
 #ifndef LIBRETRODROID_VFSFILE_H
 #define LIBRETRODROID_VFSFILE_H
 
+#include <cstdint>
+#include <memory>
 #include <string>
 
 #include "fdwrapper.h"
@@ -26,7 +28,10 @@ namespace libretrodroid {
 
 class VFSFile {
 public:
-    VFSFile(std::string path, const int fd);
+    // A length of NO_LENGTH shows the file to its end.
+    static constexpr int64_t NO_LENGTH = -1;
+
+    VFSFile(std::string path, const int fd, int64_t offset = 0, int64_t length = NO_LENGTH);
 
     VFSFile(VFSFile&& other) = default;
     VFSFile& operator=(VFSFile&&) = default;
@@ -37,10 +42,15 @@ public:
 
     const std::string& getFileName() const;
     int getFD() const;
+    int64_t getOffset() const;
+    int64_t getLength() const;
+    bool isWhole() const;
 
 private:
     std::string virtualPath;
     std::unique_ptr<FDWrapper> fd;
+    int64_t offset;
+    int64_t length;
 };
 
 }
