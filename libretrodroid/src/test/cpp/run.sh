@@ -16,5 +16,7 @@ done
 g++ -include cstring -include memory -std=c++17 -w -DVFS_FRONTEND -I"$tests/stubs" -I"$common/include" \
     "$tests/vfs_test.cpp" "$sources/vfs/vfs.cpp" "$sources/vfs/vfsfile.cpp" "$sources/vfs/fdwrapper.cpp" \
     "$sources/utils/utils.cpp" "$build"/*.o -Wl,--wrap=close -o "$build/vfs_test"
+g++ -std=c++17 -w "$tests/framerate_test.cpp" -o "$build/framerate_test"
 
 "$build/vfs_test"
+"$build/framerate_test"

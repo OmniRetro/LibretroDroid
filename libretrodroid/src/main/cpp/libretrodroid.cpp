@@ -565,15 +565,10 @@ bool LibretroDroid::step() {
         rumble->fetchFromEnvironment();
     }
 
-    auto newFrameRate = Environment::getInstance().takeNewFrameRate();
-    if (fpsSync && newFrameRate.has_value()) {
-        fpsSync = std::make_unique<FPSSync>(newFrameRate.value(), screenRefreshRate);
-        contentFps = newFrameRate.value();
-    }
-
     // Some games override the core geometry at runtime. These fields get updated in retro_run().
     if (video && Environment::getInstance().isGameGeometryUpdated()) {
         Environment::getInstance().clearGameGeometryUpdated();
+        followFrameRate();
 
         video->updateRendererSize(
             Environment::getInstance().getGameGeometryWidth(),
@@ -593,6 +588,21 @@ bool LibretroDroid::step() {
         dirtyVideo = false;
     }
     return frameSubmitted;
+}
+
+void LibretroDroid::followFrameRate() {
+    auto askCore = [this]() {
+        struct retro_system_av_info info {};
+        core->retro_get_system_av_info(&info);
+        return info.timing.fps;
+    };
+    auto announced = Environment::getInstance().takeNewFrameRate();
+    auto frameRate = frameRateAfterPictureChange(coreName(), announced, askCore);
+
+    if (!fpsSync || !frameRate.has_value() || frameRate.value() == contentFps) return;
+
+    fpsSync = std::make_unique<FPSSync>(frameRate.value(), screenRefreshRate);
+    contentFps = frameRate.value();
 }
 
 void LibretroDroid::renderScreenshot(unsigned framebuffer, unsigned width, unsigned height) {

@@ -35,6 +35,7 @@
 #include "sharedcontext.h"
 #include "renderers/renderer.h"
 #include "fpssync.h"
+#include "framerate.h"
 #include "input.h"
 #include "rumble.h"
 #include "shadermanager.h"
@@ -160,6 +161,7 @@ private:
     float findDefaultAspectRatio(const retro_system_av_info &system_av_info);
     void initializeCore(const std::string& soFilePath, const std::vector<Variable>& variables);
     void afterGameLoad();
+    void followFrameRate();
 
 protected:
     static void callback_hw_video_refresh(const void *data, unsigned width, unsigned height, size_t pitch);
